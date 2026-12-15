@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123f96">
+  <title>BuggyGo ITS — Mobilitas Kampus</title>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#mahasiswa" aria-label="BuggyGo ITS, dashboard mahasiswa" id="brandHome">
+        <span class="brand-icon"><span class="bus-icon" aria-hidden="true"></span></span>
+        <span class="brand-text">Buggy<span>Go</span> <small>ITS</small><em>Campus Shuttle</em></span>
+      </a>
+      <nav class="nav-switch" aria-label="Pilih tampilan">
+        <button id="tabM" class="nav-button on" aria-pressed="true"><span class="nav-icon user-icon" aria-hidden="true"></span> Mahasiswa</button>
+        <button id="tabD" class="nav-button" aria-pressed="false"><span class="nav-icon wheel-icon" aria-hidden="true"></span> Driver</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="viewM" class="page">
+    <section class="hero student-hero">
+      <div class="hero-content">
+        <div class="hero-kicker"><span class="small-sun"></span> CAMPUS MOBILITY · ITS SUKOLILO</div>
+        <h1>Keliling kampus,<br>lebih <em>mudah.</em></h1>
+        <p>Pantau posisi buggy, temukan halte, dan ketahui perkiraan waktu kedatangannya.</p>
+        <div class="hero-actions"><button id="demoToggle" class="btn demo-toggle" type="button" aria-pressed="false"><span class="play-icon" aria-hidden="true">▶</span> Coba demo peta</button><span id="demoHint">Simulasi tanpa perlu login</span></div>
+      </div>
+      <div class="hero-visual">
+        <div class="hero-orbit" aria-hidden="true"></div><div class="hero-orbit orbit-small" aria-hidden="true"></div>
+        <img src="assets/buggy-car.webp" alt="Ilustrasi electric campus buggy berwarna biru, putih, dan kuning" width="1100" height="619">
+      </div>
+      <div class="hero-decoration" aria-hidden="true"></div>
+    </section>
+    <div class="student-stats">
+      <div class="card quick-stat"><div class="icon-tile yellow"><span class="bus-icon" aria-hidden="true"></span></div><div><span id="activeLabel">Buggy aktif</span><strong id="activeCount">—</strong></div></div>
+      <div class="card quick-stat"><div class="icon-tile"><span class="route-symbol" aria-hidden="true">↝</span></div><div><span>Rute rancangan</span><strong id="routeCount">—</strong></div></div>
+      <div class="card quick-stat"><div class="icon-tile"><span class="pin-icon" aria-hidden="true"></span></div><div><span>Titik halte</span><strong id="stopCount">—</strong></div></div>
+      <div class="card quick-stat desktop-stat"><div class="icon-tile success"><span class="check-icon" aria-hidden="true">✓</span></div><div><span>Armada tersedia</span><strong id="availableCount">—</strong></div></div>
+    </div>
+    <div id="demoBanner" class="demo-banner hide" role="status"><span><strong>Mode simulasi</strong> · Posisi dan ETA di peta merupakan data demo, bukan armada yang sedang beroperasi.</span><button id="exitDemo" class="text-button" type="button">Kembali ke live</button></div>
+
+    <div class="section-heading">
+      <h2>Pantau perjalanan</h2>
+      <span id="connection" class="sync-status" role="status"><span class="status-dot"></span> Menghubungkan…</span>
+    </div>
+    <div class="dashboard">
+      <section class="card map-card" aria-labelledby="mapTitle">
+        <div class="card-header">
+          <div class="icon-tile"><span class="pin-icon" aria-hidden="true"></span></div>
+          <div class="card-heading"><h3 id="mapTitle">Peta kampus</h3><p>Lokasi buggy dan halte pada rute terpilih</p></div>
+          <div class="map-header-actions"><button class="icon-button" id="fitMap" type="button" title="Pusatkan peta" aria-label="Pusatkan peta"><span class="target-icon" aria-hidden="true"></span></button><button id="expandMap" class="icon-button" type="button" title="Perbesar peta" aria-label="Perbesar peta" aria-pressed="false">⛶</button></div>
+        </div>
+        <div class="map-tools">
+          <div class="segment" role="group" aria-label="Tampilan rute"><button type="button" id="mapSelected" class="active" aria-pressed="true">Rute terpilih</button><button type="button" id="mapAll" aria-pressed="false">Semua rute</button></div>
+          <button id="locateStop" class="text-button locate-button" type="button"><span class="target-icon" aria-hidden="true"></span> Halte terdekat</button>
+        </div>
+        <div class="map-wrap">
+          <div id="schematic" class="schematic" aria-label="Diagram geografis rute kampus">
+            <canvas id="routeCanvas" aria-hidden="true"></canvas><div id="mapLabels" class="map-labels"></div>
+          </div>
+          <div id="map" class="leaflet-map" aria-label="Peta interaktif ITS Sukolilo"></div>
+          <div class="map-top"><span id="mapRoute" class="map-chip"><span class="route-line"></span> Pilih rute</span></div>
+          <div class="map-note" id="mapMode">Peta dasar sedang dimuat…</div>
+          <div id="mapSim" class="map-demo-badge hide">SIMULASI</div>
+        </div>
+        <div class="map-footer">
+          <div class="legend"><span><i class="legend-route"></i> Jalur rute</span><span><i class="legend-stop"></i> Halte</span><span><i class="legend-bus"></i> Buggy</span></div>
+          <button id="refreshLive" class="text-button" type="button"><span aria-hidden="true">↻</span> Perbarui</button>
+        </div>
+        <div id="stopDetail" class="stop-detail" aria-live="polite"><span class="icon-tile"><span class="pin-icon" aria-hidden="true"></span></span><div><strong>Pilih halte pada peta</strong><p>Lihat detail titik pemberhentian dan perkiraan buggy tiba.</p></div></div>
+      </section>
+
+      <aside class="side-stack">
+        <section class="card route-card" aria-labelledby="routeHeading">
+          <div class="card-header compact">
+            <div class="icon-tile"><span class="route-symbol" aria-hidden="true">↝</span></div>
+            <div class="card-heading"><h3 id="routeHeading">Rute &amp; halte</h3><p>Cek estimasi tiba di halte</p></div>
+          </div>
+          <div class="route-picker" id="routePicker" aria-label="Pilih rute"><p class="mut">Memuat rute…</p></div>
+          <select id="routeSel" class="sr-only" aria-label="Pilih rute" disabled><option value="">Memuat rute…</option></select>
+          <div class="route-summary">
+            <span id="routeBadge" class="route-badge">—</span>
+            <div class="route-name"><strong id="routeName">Memuat rute…</strong><span id="routeMeta">—</span></div>
+          </div>
+          <div class="timeline-heading"><span>Urutan halte</span><span>Estimasi tiba</span></div>
+          <div id="stopList" class="stop-list"><p class="mut">Memuat halte…</p></div>
+          <p class="eta-note">ETA dihitung berdasarkan sisa jarak rute dan asumsi kecepatan 15 km/jam.</p>
+        </section>
+
+        <section class="card fleet-card" aria-labelledby="fleetHeading">
+          <div class="card-header compact">
+            <div class="icon-tile yellow"><span class="bus-icon" aria-hidden="true"></span></div>
+            <div class="card-heading"><h3 id="fleetHeading">Armada kampus</h3><p id="fleetSubtitle">Status seluruh kendaraan</p></div>
+            <span class="count-pill" id="fleetCount">—</span>
+          </div>
+          <div class="segment fleet-segment" role="group" aria-label="Filter armada"><button id="fleetAll" type="button" class="active" aria-pressed="true">Semua</button><button id="fleetActive" type="button" aria-pressed="false">Beroperasi</button></div>
+          <div id="liveList" class="live-list"><p class="mut">Memuat kendaraan…</p></div>
+        </section>
+      </aside>
+    </div>
+    <footer class="footer"><span>BuggyGo ITS</span><span>Rute rancangan · titik halte perkiraan, bukan jadwal atau layanan resmi ITS.</span><button id="mapInfoBtn" class="text-button" type="button">Sumber peta</button></footer>
+  </main>
+
+  <main id="viewD" class="page hide">
+    <section id="loginBox" class="login-shell">
+      <div class="login-hero">
+        <div class="hero-kicker"><span class="small-sun"></span> BUGGYGO ITS</div>
+        <h1>Setiap perjalanan<br> dimulai dari <em>sini.</em></h1>
+        <p>Kelola perjalanan dan bagikan posisi buggy secara langsung kepada mahasiswa.</p>
+        <div class="login-art" aria-hidden="true">
+          <div class="hero-orbit"></div><img src="assets/buggy-car.webp" alt="" width="1100" height="619">
+        </div>
+      </div>
+      <div class="login-form">
+        <div class="icon-tile yellow large"><span class="wheel-icon" aria-hidden="true"></span></div>
+        <h2>Masuk sebagai driver</h2><p class="mut">Gunakan akun driver untuk memulai perjalanan.</p>
+        <form id="loginForm">
+          <label for="u" class="field-label">Username</label>
+          <input id="u" name="username" placeholder="Masukkan username" autocomplete="username" required>
+          <label for="p" class="field-label">Password</label>
+          <div class="password-wrap"><input id="p" name="password" type="password" placeholder="Masukkan password" autocomplete="current-password" required><button id="togglePassword" type="button" class="text-button" aria-label="Tampilkan password" aria-pressed="false">Lihat</button></div>
+          <button class="btn primary wide" id="loginBtn" type="submit">Masuk <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="demo-box"><div><strong>Akun demo</strong><p>driver1 / driver123</p></div><button type="button" class="text-button" id="fillDemo">Isi akun</button></div>
+      </div>
+    </section>
+
+    <div id="driverWorkspace" class="hide">
+      <section class="hero driver-hero">
+        <div class="hero-content"><div class="hero-kicker"><span class="small-sun"></span> AREA DRIVER</div><h1>Selamat datang, <em id="driverName">Driver.</em></h1><p>Kelola kendaraan, rute, dan riwayat perjalanan hari ini.</p></div>
+        <img class="driver-car" src="assets/buggy-car.webp" alt="" width="1100" height="619"><button class="btn logout" id="logoutBtn" type="button">Keluar <span aria-hidden="true">↗</span></button>
+        <div class="hero-decoration" aria-hidden="true"></div>
+      </section>
+      <div class="driver-stats">
+        <div class="card driver-stat"><div class="icon-tile"><span class="route-symbol" aria-hidden="true">↝</span></div><div><span>Total perjalanan</span><strong id="totalTrips">—</strong></div></div>
+        <div class="card driver-stat"><div class="icon-tile yellow"><span class="bus-icon" aria-hidden="true"></span></div><div><span>Sedang berjalan</span><strong id="ongoingTrips">—</strong></div></div>
+        <div class="card driver-stat"><div class="icon-tile success"><span class="check-icon" aria-hidden="true">✓</span></div><div><span>Selesai</span><strong id="finishedTrips">—</strong></div></div>
+      </div>
+      <div class="section-heading"><h2>Kelola perjalanan</h2><span class="mut" id="driverUpdate"></span></div>
+      <div class="driver-grid">
+        <section class="card start-card" id="startBox">
+          <div class="card-header compact"><div class="icon-tile"><span class="route-symbol" aria-hidden="true">↗</span></div><div class="card-heading"><h3>Mulai perjalanan</h3><p>Atur kendaraan dan rute</p></div></div>
+          <form id="startForm">
+            <label class="field-label" for="vehSel">Kendaraan</label><div class="select-wrap"><select id="vehSel" required></select></div>
+            <label class="field-label" for="rtSel">Rute perjalanan</label><div class="select-wrap"><select id="rtSel" required></select></div>
+            <button class="btn primary wide" id="startBtn" type="submit">Mulai perjalanan <span aria-hidden="true">→</span></button>
+          </form>
+          <div id="driverRoutePreview" class="driver-route-preview"></div>
+          <div class="info-box"><span class="info-icon" aria-hidden="true">i</span><span>Setelah perjalanan dimulai, aktifkan GPS perangkat atau simulasi GPS agar posisi buggy terlihat pada peta mahasiswa.</span></div>
+        </section>
+        <section class="card trip-card" id="tripBox">
+          <div class="card-header compact"><div class="icon-tile"><span class="history-icon" aria-hidden="true">↺</span></div><div class="card-heading"><h3>Perjalanan saya</h3><p>Kelola perjalanan aktif dan riwayat</p></div></div>
+          <div id="tripList" class="trip-list"><p class="mut">Memuat perjalanan…</p></div>
+        </section>
+      </div>
+      <footer class="footer"><span>BuggyGo ITS</span><span>Dashboard driver</span></footer>
+    </div>
+  </main>
+  <dialog id="mapInfo" class="info-dialog"><div class="dialog-head"><h2>Informasi peta &amp; rute</h2><button id="closeMapInfo" class="icon-button" aria-label="Tutup informasi">×</button></div><p>Lokasi dan geometri rute ditempatkan di kawasan ITS Sukolilo. Tiga rute disusun untuk prototipe tugas, bukan rute buggy resmi yang sudah dikonfirmasi ITS.</p><ul><li>Basemap: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></li><li>Geometri: hasil perutean jalan kendaraan (Mapbox), titik pemberhentian didekatkan ke jalur jalan.</li><li>Referensi lokasi: <a href="https://www.its.ac.id/fasilitas-kampus/transportasi/" target="_blank" rel="noopener">Transportasi ITS</a> dan <a href="https://mapcarta.com/N2110317498" target="_blank" rel="noopener">data landmark OpenStreetMap/Mapcarta</a>.</li></ul><p>ETA merupakan perkiraan jarak tersisa pada geometri rute; belum memakai kecepatan kendaraan aktual, lalu lintas, atau waktu berhenti.</p></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="vendor/leaflet/leaflet.js" defer></script>
+  <script src="static-api.js"></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
